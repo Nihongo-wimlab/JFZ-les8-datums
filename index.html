@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Japanse Dagen Oefenen | Flashcards</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CSS voor het kaart-draai effect */
+        .perspective {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: #f3f4f6;
+        }
+        .hidden-screen {
+            display: none !important;
+        }
+        .reveal-chunk {
+            display: inline-block;
+            opacity: 0;
+            transition: opacity 0.3s;
+            margin-right: 2px;
+        }
+        .reveal-chunk.visible {
+            opacity: 1;
+        }
+        .highlight-kana {
+            color: #3b82f6 !important; 
+            font-weight: bold;
+            transition: color 0.3s ease;
+        }
+        .kana-char {
+            display: inline-block;
+            transition: all 0.3s;
+        }
+        /* Voorkom tekstselectie tijdens het klikken op kaarten op mobiel */
+        .card-inner {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center justify-center p-4 font-sans text-gray-800">
+
+    <!-- Startpagina -->
+    <div id="start-screen" class="max-w-md w-full text-center">
+        <h1 class="text-3xl font-bold mb-4 text-red-600">Datums in het Japans</h1>
+        <p class="text-gray-600 mb-8">Oefen de uitspraak en schrijfwijze van Japanse maanddagen.</p>
+        
+        <div class="space-y-4">
+            <button onclick="startApp(false)" class="w-full bg-white border-2 border-red-500 text-red-600 py-4 px-6 rounded-xl hover:bg-red-50 transition-all font-bold text-lg shadow-sm">
+                Op volgorde oefenen
+            </button>
+            <button onclick="startApp(true)" class="w-full bg-red-600 text-white py-4 px-6 rounded-xl hover:bg-red-700 transition-all font-bold text-lg shadow-lg shadow-red-200">
+                Door elkaar (Shuffle)
+            </button>
+        </div>
+    </div>
+
+    <!-- Oefenscherm -->
+    <div id="practice-screen" class="max-w-md w-full hidden-screen">
+        <div class="flex items-center justify-between mb-2">
+            <button onclick="showStartScreen()" class="text-sm text-gray-500 hover:text-red-600 flex items-center">
+                ← Terug naar start
+            </button>
+            <h2 class="text-xl font-bold text-red-600">Oefenen</h2>
+        </div>
+        
+        <p class="text-center text-gray-500 mb-6 text-xs uppercase tracking-widest">Klik op het kaartje voor het antwoord</p>
+
+        <!-- Voortgangsbalk -->
+        <div class="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+            <div id="progress-bar" class="bg-red-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Flashcard Container -->
+        <div class="perspective h-[450px] mb-8">
+            <div id="card" class="card-inner">
+                <div class="card-front bg-white border-2 border-red-100">
+                    <div id="front-content-standard" class="w-full">
+                        <span class="text-sm uppercase tracking-widest text-gray-400 block mb-2">Uitspraak (Romaji)</span>
+                        <h2 id="romaji-text" class="text-4xl font-bold text-gray-900 leading-tight"></h2>
+                    </div>
+                    <div id="front-content-special" class="hidden w-full">
+                        <div id="jp-q-kana-container" class="text-3xl font-bold text-red-600 mb-6 leading-relaxed text-center"></div>
+                        <div id="romaji-q-container" class="text-xl font-medium text-gray-700 mb-4 min-h-[2rem]"></div>
+                        <button id="toggle-q-romaji" class="text-xs bg-gray-100 px-4 py-2 rounded-full text-gray-500 hover:bg-gray-200 active:scale-95 transition-transform mb-6" onclick="event.stopPropagation(); revealNext('q')">
+                            Onthul Romaji
+                        </button>
+                        <div class="border-t border-gray-100 pt-4">
+                            <div id="dutch-front-special-text" class="text-sm font-medium text-gray-300"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-back border-2 border-blue-100">
+                    <div id="back-content-standard" class="w-full">
+                        <div id="jp-kanji" class="text-4xl font-bold text-red-600 mb-1"></div>
+                        <div id="jp-kana" class="text-lg text-gray-500 mb-4 font-medium"></div>
+                        <span class="text-sm uppercase tracking-widest text-gray-400 block mb-1">Betekenis</span>
+                        <h2 id="dutch-text" class="text-3xl font-semibold text-blue-800"></h2>
+                    </div>
+                    <div id="back-content-special" class="hidden w-full">
+                        <div id="jp-a-kana-container" class="text-2xl font-bold text-blue-600 mb-4"></div>
+                        <div id="romaji-a-container" class="text-lg font-medium text-gray-700 mb-4 min-h-[3rem]"></div>
+                        <div class="mb-4">
+                            <button id="toggle-a-romaji" class="text-xs bg-gray-200 px-4 py-2 rounded-full text-gray-600 hover:bg-gray-300 active:scale-95 transition-transform mb-4" onclick="event.stopPropagation(); revealNext('a')">
+                                Onthul Romaji
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center gap-4">
+            <button id="prev-btn" class="flex-1 bg-white border border-gray-300 py-3 px-6 rounded-xl hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                Vorige
+            </button>
+            <button id="next-btn" class="flex-1 bg-red-600 text-white py-3 px-6 rounded-xl hover:bg-red-700 transition-colors font-semibold shadow-lg shadow-red-200">
+                Volgende
+            </button>
+        </div>
+
+        <div class="mt-8 text-center text-gray-400 text-xs">
+            Kaartje <span id="current-index">1</span> van <span id="total-count">0</span>
+        </div>
+    </div>
+
+    <script>
+        // Data van de flashcards
+        const originalCards = [
+            { jp: "1日", kana: "ついたち", romaji: "Tsuitachi", dutch: "1e dag" },
+            { jp: "2日", kana: "ふつか", romaji: "Futsuka", dutch: "2e dag" },
+            { jp: "3日", kana: "みっか", romaji: "Mikka", dutch: "3e dag" },
+            { jp: "4日", kana: "よっか", romaji: "Yokka", dutch: "4e dag" },
+            { jp: "5日", kana: "いつか", romaji: "Itsuka", dutch: "5e dag" },
+            { jp: "6日", kana: "むいか", romaji: "Muika", dutch: "6e dag" },
+            { jp: "7日", kana: "なのか", romaji: "Nanoka", dutch: "7e dag" },
+            { jp: "8日", kana: "ようか", romaji: "Yōka", dutch: "8e dag" },
+            { jp: "9日", kana: "ここのか", romaji: "Kokonoka", dutch: "9e dag" },
+            { jp: "10日", kana: "とおか", romaji: "Tōka", dutch: "10e dag" }, 
+            { jp: "11日", kana: "じゅういちにち", romaji: "Jū-ichi-nichi", dutch: "11e dag" },
+            { jp: "12日", kana: "じゅうににち", romaji: "Jū-ni-nichi", dutch: "12e dag" },
+            { jp: "13日", kana: "じゅうさんにち", romaji: "Jū-san-nichi", dutch: "13e dag" },
+            { jp: "14日", kana: "じゅうよっか", romaji: "Jū-yokka", dutch: "14e dag" },
+            { jp: "15日", kana: "じゅうごにち", romaji: "Jū-go-nichi", dutch: "15e dag" },
+            { jp: "19日", kana: "じゅうきゅうにち", romaji: "Jū-kyū-nichi", dutch: "19e dag" },
+            { jp: "20日", kana: "はつか", romaji: "Hatsuka", dutch: "20e dag" },
+            { jp: "21日", kana: "にじゅういちにち", romaji: "Nijū-ichi-nichi", dutch: "21e dag" },
+            { jp: "24日", kana: "にじゅうよっか", romaji: "Nijū-yokka", dutch: "24e dag" },
+            { jp: "25日", kana: "にじゅうごにち", romaji: "Nijū-go-nichi", dutch: "25e dag" },
+            { jp: "26日", kana: "にじゅうろくにち", romaji: "Nijū-roku-nichi", dutch: "26e dag" },
+            { jp: "27日", kana: "にじゅうしちにち", romaji: "Nijū-shichi-nichi", dutch: "27e dag" },
+            { jp: "28日", kana: "にじゅう...はちにち", romaji: "Nijū-hachi-nichi", dutch: "28e dag" },
+            { jp: "29日", kana: "にじゅうきゅうにち", romaji: "Nijū-kyū-nichi", dutch: "29e dag" },
+            { jp: "30日", kana: "さんじゅうにち", romaji: "Sanjū-nichi", dutch: "30e dag" },
+            { jp: "31日", kana: "さんじゅういちにち", romaji: "Sanjū-ichi-nichi", dutch: "31e dag" }
+        ];
+
+        let cards = [];
+        let currentIndex = 0;
+        let revealedCounts = { q: 0, a: 0 };
+
+        // DOM Elementen
+        const startScreen = document.getElementById('start-screen');
+        const practiceScreen = document.getElementById('practice-screen');
+        const cardElement = document.getElementById('card');
+        const romajiDisplay = document.getElementById('romaji-text');
+        const jpKanjiDisplay = document.getElementById('jp-kanji');
+        const jpKanaDisplay = document.getElementById('jp-kana');
+        const dutchDisplay = document.getElementById('dutch-text');
+        const dutchFrontSpecialDisplay = document.getElementById('dutch-front-special-text');
+        
+        const qRomajiContainer = document.getElementById('romaji-q-container');
+        const aRomajiContainer = document.getElementById('romaji-a-container');
+        const qKanaContainer = document.getElementById('jp-q-kana-container');
+        const aKanaContainer = document.getElementById('jp-a-kana-container');
+
+        const nextBtn = document.getElementById('next-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const counterDisplay = document.getElementById('current-index');
+        const totalDisplay = document.getElementById('total-count');
+        const progressBar = document.getElementById('progress-bar');
+
+        // Dynamische data voor "Vandaag is het..."
+        function getTodayData() {
+            const now = new Date();
+            const day = now.getDate();
+            const monthIndex = now.getMonth();
+            
+            const dutchMonths = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+            const monthsHiragana = ["いちがつ", "にがつ", "さんがつ", "しがつ", "ごがつ", "ろくがつ", "しちがつ", "はちがつ", "くがつ", "じゅうがつ", "じゅういちがつ", "じゅうにがつ"];
+            const monthsRomaji = ["Ichi-gatsu", "Ni-gatsu", "San-gatsu", "Shi-gatsu", "Go-gatsu", "Roku-gatsu", "Shichi-gatsu", "Hachi-gatsu", "Ku-gatsu", "Jū-gatsu", "Jū-ichi-gatsu", "Jū-ni-gatsu"];
+            
+            const qChunks = [
+                { t: "Kyō", k: [0, 1] }, { t: " ", k: [] }, { t: "wa", k: [2] }, { t: " ", k: [] }, 
+                { t: "nan", k: [4, 5] }, { t: "ga", k: [6] }, { t: "tsu", k: [7] }, { t: " ", k: [] }, 
+                { t: "nan", k: [9, 10] }, { t: "ni", k: [11] }, { t: "chi", k: [12] }, { t: " ", k: [] }, 
+                { t: "de", k: [14] }, { t: "su", k: [15] }, { t: " ", k: [] }, { t: "ka", k: [16] }, { t: "?", k: [] }
+            ];
+            
+            const dayData = originalCards.find(c => parseInt(c.jp) === day) || { kana: day + "にち", romaji: day + "-nichi", jp: day + "日" };
+            const mKana = monthsHiragana[monthIndex];
+            const dKana = dayData.kana;
+            
+            const aChunks = [
+                { t: "Kyō", k: [0, 1] }, { t: " ", k: [] }, { t: "wa", k: [2] }, { t: " ", k: [] }
+            ];
+            
+            aChunks.push({ t: monthsRomaji[monthIndex], k: Array.from({length: mKana.length}, (_, i) => 4 + i) });
+            aChunks.push({ t: " ", k: [] });
+            
+            const offset = 5 + mKana.length;
+            aChunks.push({ t: dayData.romaji, k: Array.from({length: dKana.length}, (_, i) => offset + i) });
+            
+            const finalOffset = offset + dKana.length + 1;
+            aChunks.push({ t: " ", k: [] }, { t: "de", k: [finalOffset] }, { t: "su", k: [finalOffset + 1] }, { t: ".", k: [] });
+
+            return {
+                isSpecial: true,
+                q_kana: "きょうは なんがつ なんにち ですか。",
+                q_chunks: qChunks,
+                a_kana: `きょうは ${mKana} ${dKana} です。`,
+                a_chunks: aChunks,
+                dutch_q: `Welke dag is het vandaag?`,
+                dutch_a: `Vandaag is het ${day} ${dutchMonths[monthIndex]}.`
+            };
+        }
+
+        function startApp(shuffle) {
+            currentIndex = 0;
+            const todayCard = getTodayData();
+            let pool = [...originalCards];
+            
+            if (shuffle) {
+                pool.sort(() => Math.random() - 0.5);
+            }
+            
+            cards = [todayCard, ...pool];
+            totalDisplay.textContent = cards.length;
+            startScreen.classList.add('hidden-screen');
+            practiceScreen.classList.remove('hidden-screen');
+            updateCard();
+        }
+
+        function showStartScreen() {
+            practiceScreen.classList.add('hidden-screen');
+            startScreen.classList.remove('hidden-screen');
+        }
+
+        function revealNext(type) {
+            const container = type === 'q' ? qRomajiContainer : aRomajiContainer;
+            const kanaContainer = type === 'q' ? qKanaContainer : aKanaContainer;
+            const chunks = container.querySelectorAll('.reveal-chunk');
+            const kanaChars = kanaContainer.querySelectorAll('.kana-char');
+            
+            if (revealedCounts[type] < chunks.length) {
+                const currentChunk = chunks[revealedCounts[type]];
+                currentChunk.classList.add('visible');
+                
+                const kanaIndices = JSON.parse(currentChunk.dataset.kanaIdx || "[]");
+                kanaIndices.forEach(idx => {
+                    if (kanaChars[idx]) kanaChars[idx].classList.add('highlight-kana');
+                });
+
+                revealedCounts[type]++;
+                
+                if (revealedCounts[type] < chunks.length) {
+                    const nextContent = chunks[revealedCounts[type]].textContent.trim();
+                    if (nextContent === "" || nextContent === "-" || nextContent === "?" || nextContent === ".") {
+                        revealNext(type);
+                    }
+                }
+            }
+        }
+
+        function setupKanaContainer(container, text) {
+            container.innerHTML = '';
+            text.split('').forEach((char, i) => {
+                const span = document.createElement('span');
+                span.textContent = char;
+                span.className = 'kana-char';
+                if (char === " ") span.innerHTML = "&nbsp;";
+                container.appendChild(span);
+                if (i === 3 || i === 8) container.appendChild(document.createElement('br'));
+            });
+        }
+
+        function setupReveal(container, chunks, type) {
+            container.innerHTML = '';
+            revealedCounts[type] = 0;
+            chunks.forEach(chunk => {
+                const span = document.createElement('span');
+                span.textContent = chunk.t;
+                span.className = 'reveal-chunk';
+                span.dataset.kanaIdx = JSON.stringify(chunk.k);
+                container.appendChild(span);
+            });
+        }
+
+        function updateCard() {
+            cardElement.classList.remove('is-flipped');
+            
+            setTimeout(() => {
+                const currentData = cards[currentIndex];
+                const isSpecial = !!currentData.isSpecial;
+
+                const frontStandard = document.getElementById('front-content-standard');
+                const frontSpecial = document.getElementById('front-content-special');
+                const backStandard = document.getElementById('back-content-standard');
+                const backSpecial = document.getElementById('back-content-special');
+
+                if (isSpecial) {
+                    frontStandard.classList.add('hidden');
+                    frontSpecial.classList.remove('hidden');
+                    backStandard.classList.add('hidden');
+                    backSpecial.classList.remove('hidden');
+
+                    setupKanaContainer(qKanaContainer, currentData.q_kana);
+                    setupKanaContainer(aKanaContainer, currentData.a_kana);
+                    setupReveal(qRomajiContainer, currentData.q_chunks, 'q');
+                    setupReveal(aRomajiContainer, currentData.a_chunks, 'a');
+                    dutchFrontSpecialDisplay.textContent = currentData.dutch_q;
+                } else {
+                    frontStandard.classList.remove('hidden');
+                    frontSpecial.classList.add('hidden');
+                    backStandard.classList.remove('hidden');
+                    backSpecial.classList.add('hidden');
+
+                    romajiDisplay.textContent = currentData.romaji;
+                    jpKanjiDisplay.textContent = currentData.jp;
+                    jpKanaDisplay.textContent = currentData.kana;
+                    dutchDisplay.textContent = currentData.dutch;
+                }
+
+                counterDisplay.textContent = currentIndex + 1;
+                progressBar.style.width = ((currentIndex + 1) / cards.length) * 100 + '%';
+
+                prevBtn.disabled = currentIndex === 0;
+                nextBtn.textContent = currentIndex === cards.length - 1 ? "Klaar!" : "Volgende";
+            }, cardElement.classList.contains('is-flipped') ? 300 : 0);
+        }
+
+        // Event Listeners
+        cardElement.addEventListener('click', () => {
+            cardElement.classList.toggle('is-flipped');
+        });
+
+        nextBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentIndex < cards.length - 1) {
+                currentIndex++;
+                updateCard();
+            } else {
+                showStartScreen();
+            }
+        });
+
+        prevBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateCard();
+            }
+        });
+    </script>
+</body>
+</html>
